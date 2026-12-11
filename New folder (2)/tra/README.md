@@ -97,6 +97,13 @@ Open:
 - API docs: `http://localhost:8000/docs`
 - Streamlit UI: `http://localhost:8501`
 
+## Deploy to Render
+
+The repository includes a Render Blueprint. Open the
+[Render deploy page](https://render.com/deploy?repo=https://github.com/amarnathMB07/810423243013)
+and choose **Apply**. The deployment uses the minimal production dependency
+file and disables optional LanguageTool/NLI downloads by default.
+
 ## Privacy
 
 Uploads are read into memory and are not written to disk or stored by the

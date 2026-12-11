@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: reportcheck
+    runtime: python
+    plan: free
+    rootDir: New folder (2)/tra
+    buildCommand: pip install -r requirements-deploy.txt
+    startCommand: python -m uvicorn project_reviewer.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: LANGUAGE_TOOL_ENABLED
+        value: false
+      - key: NLI_ENABLED
+        value: false
+      - key: PYTHON_VERSION
+        value: 3.13.0
