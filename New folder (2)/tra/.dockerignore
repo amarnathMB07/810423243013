@@ -1,0 +1,8 @@
+.git
+.vscode
+bin
+src
+tests
+__pycache__
+*.pyc
+*.pyo

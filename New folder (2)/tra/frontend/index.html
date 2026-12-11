@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ReportCheck — Project Report Reviewer</title>
+    <meta
+      name="description"
+      content="Review project reports for structure, language, numbers, citations and factual claims."
+    />
+    <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="stylesheet" href="/assets/inline-viewer.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="ReportCheck home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>ReportCheck</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#what-it-checks">What it checks</a>
+        <a href="#try-it">Try it</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>
+          Catch the mistakes in your
+          <span class="gradient-text">project report</span>
+          <br />
+          before your examiner does
+        </h1>
+        <p>
+          Upload a report and get a quality score, plus every structure, language,
+          number, citation and fact problem—explained with a reason and a fix.
+        </p>
+        <a class="primary-button" href="#try-it">Review my report</a>
+        <div class="trust-list" aria-label="Product highlights">
+          <span>DOCX · PDF · TXT</span>
+          <span>Nothing is stored</span>
+          <span>Viva questions included</span>
+        </div>
+      </section>
+
+      <section class="section" id="how-it-works">
+        <div class="section-heading">
+          <h2>How it works</h2>
+          <p>Three steps, usually under a minute.</p>
+        </div>
+        <div class="step-grid">
+          <article class="step-card">
+            <span class="step-number">1</span>
+            <h3>Upload</h3>
+            <p>Drop in your report. It is read in memory and the file is never stored.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">2</span>
+            <h3>Automatic review</h3>
+            <p>Five checkers run on your text, tables and reference list.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-number">3</span>
+            <h3>Fix and practise</h3>
+            <p>Work through the issues by severity, then rehearse the viva questions.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="what-it-checks">
+        <div class="section-heading">
+          <h2>What it checks</h2>
+          <p>A complete review across the areas examiners notice most.</p>
+        </div>
+        <div class="check-grid">
+          <article>
+            <span class="check-icon">01</span>
+            <h3>Structure</h3>
+            <p>Required sections, headings and section order.</p>
+          </article>
+          <article>
+            <span class="check-icon">02</span>
+            <h3>Language</h3>
+            <p>Repeated words and unusually long sentences.</p>
+          </article>
+          <article>
+            <span class="check-icon">03</span>
+            <h3>Numbers</h3>
+            <p>Abstract values and results that need a second look.</p>
+          </article>
+          <article>
+            <span class="check-icon">04</span>
+            <h3>Citations</h3>
+            <p>Missing references, malformed DOIs and Crossref metadata mismatches.</p>
+          </article>
+          <article>
+            <span class="check-icon">05</span>
+            <h3>Facts</h3>
+            <p>Claims checked against available web evidence.</p>
+          </article>
+          <article>
+            <span class="check-icon">06</span>
+            <h3>Authorship</h3>
+            <p>A clearly labelled heuristic AI-use estimate.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section try-section" id="try-it">
+        <div class="section-heading">
+          <h2>Try it with your report</h2>
+          <p>PDF and DOCX files are supported. Maximum size: 20 MB.</p>
+        </div>
+        <div class="upload-card">
+          <input id="report-file" type="file" accept=".pdf,.docx" hidden />
+          <label for="report-file" class="drop-zone" id="drop-zone">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <strong>Choose a report</strong>
+            <span>or drop a PDF / DOCX here</span>
+          </label>
+          <button id="review-button" class="primary-button" type="button" disabled>
+            Review my report
+          </button>
+          <label class="deep-option">
+            <input id="deep-check" type="checkbox" />
+            Deep verification (slower, enables external evidence and NLI)
+          </label>
+          <p id="upload-status" class="upload-status" role="status"></p>
+          <div id="review-progress" class="review-progress" hidden>
+            <div class="review-progress-heading">
+              <div>
+                <span>Review in progress</span>
+                <strong id="progress-stage">Queued</strong>
+              </div>
+              <span id="progress-percent">0%</span>
+            </div>
+            <div
+              class="progress-track"
+              role="progressbar"
+              aria-label="Report review progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+            >
+              <div id="progress-bar" class="progress-bar"></div>
+            </div>
+            <button id="cancel-review" type="button">Cancel review</button>
+          </div>
+        </div>
+        <div id="review-result" class="review-result" hidden>
+          <div class="dashboard-header">
+            <div class="score-ring" id="score-ring">
+              <div>
+                <strong id="quality-score">0</strong>
+                <span>out of 100</span>
+              </div>
+            </div>
+            <div class="report-meta">
+              <h2 id="report-name">Report review</h2>
+              <p id="report-details"></p>
+              <div id="severity-summary" class="severity-summary"></div>
+            </div>
+            <div class="ai-summary">
+              <span>AI-use estimate</span>
+              <strong id="ai-score">0</strong><small>/100</small>
+              <p id="ai-assessment"></p>
+            </div>
+          </div>
+
+          <div id="module-tabs" class="module-tabs" aria-label="Filter by module"></div>
+          <div class="filter-bar">
+            <div id="severity-filters" class="severity-filters"></div>
+            <div class="result-actions">
+              <button id="viewer-button" class="primary-button" type="button">
+                View report pages
+              </button>
+              <button id="download-button" class="secondary-button" type="button">
+                Download review PDF
+              </button>
+            </div>
+          </div>
+          <div id="issue-list" class="issue-list"></div>
+        </div>
+
+        <section id="inline-viewer" class="inline-viewer" hidden>
+          <div class="inline-viewer-toolbar">
+            <div>
+              <span>Report page viewer</span>
+              <strong id="inline-report-name">Report</strong>
+            </div>
+            <div class="inline-viewer-controls">
+              <label for="inline-page-select">Page</label>
+              <select id="inline-page-select" aria-label="Go to report page"></select>
+              <button id="inline-viewer-close" type="button">Close viewer</button>
+            </div>
+          </div>
+          <div class="inline-viewer-layout">
+            <div id="inline-document-area" class="inline-document-area">
+              <div id="inline-document-pages" class="inline-document-pages"></div>
+            </div>
+            <aside class="inline-issue-panel" aria-label="Issues and improved areas">
+              <div class="inline-panel-heading">
+                <div>
+                  <span>Review findings</span>
+                  <strong id="inline-issue-count">0 issues</strong>
+                </div>
+                <button id="inline-panel-clear" type="button">Clear highlight</button>
+              </div>
+              <div id="inline-issue-list" class="inline-issue-list"></div>
+            </aside>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <a class="brand" href="/" aria-label="ReportCheck home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>ReportCheck</span>
+      </a>
+      <p>Fast, transparent project-report review.</p>
+    </footer>
+
+    <script src="/assets/app.js"></script>
+    <script type="module" src="/assets/inline-viewer.js"></script>
+  </body>
+</html>

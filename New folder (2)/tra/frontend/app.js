@@ -1,0 +1,357 @@
+const fileInput = document.querySelector("#report-file");
+const dropZone = document.querySelector("#drop-zone");
+const reviewButton = document.querySelector("#review-button");
+const uploadStatus = document.querySelector("#upload-status");
+const reviewResult = document.querySelector("#review-result");
+const issueList = document.querySelector("#issue-list");
+const downloadButton = document.querySelector("#download-button");
+const viewerButton = document.querySelector("#viewer-button");
+const deepCheck = document.querySelector("#deep-check");
+const reviewProgress = document.querySelector("#review-progress");
+const progressStage = document.querySelector("#progress-stage");
+const progressPercent = document.querySelector("#progress-percent");
+const progressBar = document.querySelector("#progress-bar");
+const progressTrack = document.querySelector(".progress-track");
+const cancelReviewButton = document.querySelector("#cancel-review");
+const moduleTabs = document.querySelector("#module-tabs");
+const severityFilters = document.querySelector("#severity-filters");
+
+let selectedFile = null;
+let latestResult = null;
+let activeModule = "all";
+let activeSeverities = new Set(["critical", "high", "medium", "low"]);
+let activeReviewJobId = null;
+let reviewPollTimer = null;
+
+fileInput.addEventListener("change", () => {
+  setSelectedFile(fileInput.files[0]);
+});
+
+["dragenter", "dragover"].forEach((eventName) => {
+  dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropZone.classList.add("dragging");
+  });
+});
+
+["dragleave", "drop"].forEach((eventName) => {
+  dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    dropZone.classList.remove("dragging");
+  });
+});
+
+dropZone.addEventListener("drop", (event) => {
+  setSelectedFile(event.dataTransfer.files[0]);
+});
+
+reviewButton.addEventListener("click", reviewReport);
+downloadButton.addEventListener("click", downloadPdf);
+viewerButton.addEventListener("click", openViewer);
+cancelReviewButton.addEventListener("click", cancelReview);
+
+function setSelectedFile(file) {
+  if (!file) return;
+  const extension = file.name.split(".").pop().toLowerCase();
+  if (!["pdf", "docx"].includes(extension)) {
+    uploadStatus.textContent = "Please choose a PDF or DOCX file.";
+    selectedFile = null;
+    reviewButton.disabled = true;
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    uploadStatus.textContent = "The file exceeds the 20 MB limit.";
+    selectedFile = null;
+    reviewButton.disabled = true;
+    return;
+  }
+
+  selectedFile = file;
+  uploadStatus.textContent = `${file.name} is ready to review.`;
+  reviewButton.disabled = false;
+}
+
+async function reviewReport() {
+  if (!selectedFile) return;
+  reviewButton.disabled = true;
+  uploadStatus.textContent = "Parsing and reviewing your report...";
+  reviewResult.hidden = true;
+
+  const form = new FormData();
+  form.append("file", selectedFile);
+
+  try {
+    const mode = deepCheck.checked ? "deep" : "fast";
+    const response = await fetch(`/api/review/async?mode=${mode}`, {
+      method: "POST",
+      body: form,
+    });
+    const job = await response.json();
+    if (!response.ok) {
+      throw new Error(job.detail || "Review failed.");
+    }
+    activeReviewJobId = job.job_id;
+    showProgress();
+    await pollReviewJob();
+  } catch (error) {
+    uploadStatus.textContent = error.message;
+  } finally {
+    if (!activeReviewJobId) reviewButton.disabled = false;
+  }
+}
+
+function showProgress() {
+  reviewProgress.hidden = false;
+  updateProgress("Queued", 0);
+  uploadStatus.textContent = "Review started in the background.";
+}
+
+function updateProgress(stage, progress) {
+  const safeProgress = Math.max(0, Math.min(100, Number(progress) || 0));
+  progressStage.textContent = stage;
+  progressPercent.textContent = `${safeProgress}%`;
+  progressBar.style.width = `${safeProgress}%`;
+  progressTrack.setAttribute("aria-valuenow", String(safeProgress));
+}
+
+async function pollReviewJob() {
+  if (!activeReviewJobId) return;
+  try {
+    const response = await fetch(`/api/review/job/${activeReviewJobId}`);
+    const job = await response.json();
+    if (!response.ok) {
+      throw new Error(job.detail || "Could not read review progress.");
+    }
+
+    updateProgress(job.stage, job.progress);
+    if (job.status === "completed") {
+      activeReviewJobId = null;
+      reviewProgress.hidden = true;
+      latestResult = job.result;
+      renderResult(job.result);
+      uploadStatus.textContent = "Review complete.";
+      reviewButton.disabled = false;
+      return;
+    }
+    if (job.status === "failed") {
+      activeReviewJobId = null;
+      reviewProgress.hidden = true;
+      uploadStatus.textContent = job.error || "Review failed.";
+      reviewButton.disabled = false;
+      return;
+    }
+    if (job.status === "cancelled") {
+      activeReviewJobId = null;
+      reviewProgress.hidden = true;
+      uploadStatus.textContent = "Review cancelled.";
+      reviewButton.disabled = false;
+      return;
+    }
+
+    reviewPollTimer = window.setTimeout(pollReviewJob, 500);
+  } catch (error) {
+    activeReviewJobId = null;
+    reviewProgress.hidden = true;
+    uploadStatus.textContent = error.message;
+    reviewButton.disabled = false;
+  }
+}
+
+async function cancelReview() {
+  if (!activeReviewJobId) return;
+  window.clearTimeout(reviewPollTimer);
+  const jobId = activeReviewJobId;
+  activeReviewJobId = null;
+  try {
+    const response = await fetch(`/api/review/job/${jobId}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || "Cancellation request failed.");
+    }
+  } catch (error) {
+    uploadStatus.textContent =
+      `Cancellation request failed: ${error.message}. The review may finish in the background.`;
+    reviewProgress.hidden = true;
+    reviewButton.disabled = false;
+    return;
+  }
+  reviewProgress.hidden = true;
+  uploadStatus.textContent = "Review cancelled.";
+  reviewButton.disabled = false;
+}
+
+function renderResult(result) {
+  document.querySelector("#quality-score").textContent = result.quality_score;
+  document.querySelector("#score-ring").style.setProperty(
+    "--score",
+    `${result.quality_score}%`,
+  );
+  document.querySelector("#report-name").textContent = result.filename;
+  document.querySelector("#report-details").textContent =
+    `${result.parsed.page_count} page${result.parsed.page_count === 1 ? "" : "s"} · ` +
+    `${result.parsed.text.split(/\s+/).filter(Boolean).length} words · ` +
+    `${result.parsed.tables.length} table${result.parsed.tables.length === 1 ? "" : "s"}`;
+  document.querySelector("#ai-score").textContent =
+    result.ai_use_assessment.score;
+  document.querySelector("#ai-assessment").textContent =
+    result.ai_use_assessment.assessment;
+
+  renderSeveritySummary(result.issues);
+  renderModuleTabs(result.issues);
+  renderSeverityFilters();
+  renderIssues();
+  reviewResult.hidden = false;
+  reviewResult.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function openViewer() {
+  if (!latestResult || !selectedFile) {
+    uploadStatus.textContent = "Review a report before opening the page viewer.";
+    return;
+  }
+
+  window.openInlineViewer(latestResult, selectedFile);
+}
+
+function renderSeveritySummary(issues) {
+  const summary = document.querySelector("#severity-summary");
+  summary.replaceChildren();
+  [
+    ["critical", "Critical"],
+    ["high", "Major"],
+    ["medium", "Minor"],
+  ].forEach(([severity, label]) => {
+    const count = issues.filter(
+      (issue) =>
+        issue.severity === severity ||
+        (severity === "medium" && issue.severity === "low"),
+    ).length;
+    const item = document.createElement("div");
+    item.className = "severity-count";
+    item.innerHTML = `<strong>${count}</strong><span>${label}</span>`;
+    summary.append(item);
+  });
+}
+
+function renderModuleTabs(issues) {
+  const modules = [
+    ["all", "All"],
+    ["structure", "Structure"],
+    ["language", "Language"],
+    ["numeric", "Numbers"],
+    ["citation", "Citations"],
+    ["fact_verification", "Facts"],
+  ];
+  moduleTabs.replaceChildren();
+  modules.forEach(([module, label]) => {
+    const count =
+      module === "all"
+        ? issues.length
+        : issues.filter((issue) => issue.module === module).length;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `module-tab ${activeModule === module ? "active" : ""}`;
+    button.innerHTML = `${label}<span>${count}</span>`;
+    button.addEventListener("click", () => {
+      activeModule = module;
+      renderModuleTabs(issues);
+      renderIssues();
+    });
+    moduleTabs.append(button);
+  });
+}
+
+function renderSeverityFilters() {
+  severityFilters.replaceChildren();
+  ["critical", "high", "medium", "low"].forEach((severity) => {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = activeSeverities.has(severity);
+    checkbox.addEventListener("change", () => {
+      if (checkbox.checked) activeSeverities.add(severity);
+      else activeSeverities.delete(severity);
+      renderIssues();
+    });
+    label.append(checkbox, document.createTextNode(severity));
+    severityFilters.append(label);
+  });
+}
+
+function renderIssues() {
+  const issues = latestResult.issues.filter(
+    (issue) =>
+      activeSeverities.has(issue.severity) &&
+      (activeModule === "all" || issue.module === activeModule),
+  );
+
+  issueList.replaceChildren();
+  if (!issues.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No issues match these filters.";
+    issueList.append(empty);
+  }
+
+  issues.forEach((issue) => {
+    const card = document.createElement("article");
+    card.className = `issue ${issue.severity}`;
+    const header = document.createElement("div");
+    header.className = "issue-header";
+    const badge = document.createElement("span");
+    badge.className = "severity-badge";
+    badge.textContent = issue.severity.toUpperCase();
+    const title = document.createElement("strong");
+    title.textContent = issue.title;
+    header.append(badge, title);
+
+    const location = document.createElement("div");
+    location.className = "issue-location";
+    location.textContent = issue.page_number
+      ? `Where: Page ${issue.page_number}`
+      : "Where: Report-wide";
+
+    const description = document.createElement("p");
+    description.textContent = issue.description;
+
+    const fix = document.createElement("p");
+    fix.className = "issue-fix";
+    fix.textContent = `Fix: ${issue.suggestion}`;
+
+    card.append(header, location, description, fix);
+    if (issue.excerpt) {
+      const excerpt = document.createElement("p");
+      excerpt.className = "issue-excerpt";
+      excerpt.textContent = `Text: ${issue.excerpt.trim()}`;
+      card.append(excerpt);
+    }
+    issueList.append(card);
+  });
+}
+
+async function downloadPdf() {
+  if (!latestResult) return;
+  downloadButton.disabled = true;
+  downloadButton.textContent = "Creating PDF...";
+  try {
+    const response = await fetch("/api/export/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(latestResult),
+    });
+    if (!response.ok) throw new Error("PDF export failed.");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${latestResult.filename.replace(/\.[^.]+$/, "")}-review.pdf`;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    uploadStatus.textContent = error.message;
+  } finally {
+    downloadButton.disabled = false;
+    downloadButton.textContent = "Download review PDF";
+  }
+}
