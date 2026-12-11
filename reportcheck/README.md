@@ -13,6 +13,12 @@ baseline core checks, and returns a quality score and issue list.
 - Abstract-number consistency checks
 - Citation-reference checks
 - DOI format and Crossref metadata verification
+- Crossref and Semantic Scholar citation evidence
+- Wikipedia and Crossref multi-source fact evidence
+- Department template profiles and page-limit checks
+- File-signature and MIME upload validation
+- Issue workflow with open, fixed, and dismissed states
+- Classification metrics for academic evaluation
 - Baseline claim extraction
 - Retrieval-backed claim verification
 - NLI-based supported/contradicted/unverifiable verdicts
@@ -69,6 +75,10 @@ Open `http://localhost:8000` for the ReportCheck website.
 The website uses `/api/review/async` to show live parsing, checking, scoring,
 and finalization progress. The current job can be cancelled from the progress
 panel.
+
+Fast mode performs local checks. Deep mode enables LanguageTool, NLI,
+Wikipedia/Crossref fact evidence, and Crossref/Semantic Scholar citation
+verification. The template selector supports general and academic profiles.
 
 After a review, choose **View report pages** to open the inline split-screen
 viewer. The uploaded file and result remain in the current browser tab only;

@@ -4,6 +4,7 @@ from collections import Counter
 from project_reviewer.models import ParsedDocument, ReviewIssue
 from project_reviewer.language import check_with_language_tool
 from project_reviewer.parser import locate_text
+from project_reviewer.template_rules import check_template
 
 
 REQUIRED_SECTIONS = (
@@ -26,12 +27,14 @@ CLAIM_PATTERN = re.compile(
 def run_core_checks(
     parsed: ParsedDocument,
     use_language_tool: bool = False,
+    template_profile: str = "general",
 ) -> list[ReviewIssue]:
     issues = [
         *check_structure(parsed),
         *check_language(parsed, use_language_tool=use_language_tool),
         *check_numeric_consistency(parsed),
         *check_citations(parsed),
+        *check_template(parsed, template_profile),
     ]
     return sorted(issues, key=lambda issue: _severity_rank(issue.severity))
 

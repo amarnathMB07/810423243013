@@ -273,6 +273,43 @@
   color: #7c2d12;
 }
 
+.inline-status-controls {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.inline-status {
+  margin-right: auto;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.inline-status-controls button {
+  padding: 5px 8px;
+  border: 1px solid #cad5e1;
+  border-radius: 6px;
+  background: white;
+  color: #334155;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.inline-issue[data-status="fixed"] {
+  border-left-color: #16a34a;
+  opacity: 0.72;
+}
+
+.inline-issue[data-status="dismissed"] {
+  border-left-color: #94a3b8;
+  opacity: 0.55;
+}
+
 .inline-viewer-loading {
   min-height: 350px;
   display: grid;

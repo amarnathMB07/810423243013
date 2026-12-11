@@ -72,3 +72,25 @@ def test_fact_verifier_records_nli_fallback():
 
     assert verdicts[0].method == "lexical_fallback"
     assert verdicts[0].nli_error
+
+
+def test_fact_verifier_combines_multiple_sources():
+    evidence_a = (
+        "Python is a programming language.",
+        "https://example.com/a",
+        "Wikipedia",
+        "Python",
+    )
+    evidence_b = (
+        "Python is a general-purpose programming language.",
+        "https://example.com/b",
+        "Crossref",
+        "Python",
+    )
+
+    verdicts = verify_claims(
+        "The system shows that Python is a programming language.",
+        search_fns=[lambda _: evidence_a, lambda _: evidence_b],
+    )
+
+    assert verdicts[0].source_count == 2

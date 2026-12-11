@@ -121,6 +121,7 @@ def test_reviews_docx_in_memory():
     assert result["ai_use_assessment"]["human_review_required"] is True
     assert "abstract_vs_results" in result
     assert "viva_questions" in result
+    assert all(issue["status"] == "open" for issue in result["issues"])
 
 
 def test_exports_pdf():

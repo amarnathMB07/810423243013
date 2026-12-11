@@ -211,10 +211,38 @@ function renderIssueList() {
       <p class="inline-reason"><b>Reason:</b> ${escapeHtml(issue.description)}</p>
       <p class="inline-fix"><b>Improved area:</b> ${escapeHtml(issue.suggestion)}</p>
       ${issue.excerpt ? `<p class="inline-evidence"><b>Evidence:</b> ${escapeHtml(issue.excerpt.trim())}</p>` : ""}
+      <div class="inline-status-controls">
+        <span class="inline-status">Status: ${escapeHtml(issue.status || "open")}</span>
+        <button type="button" data-status="fixed">Mark fixed</button>
+        <button type="button" data-status="dismissed">Dismiss</button>
+      </div>
     `;
+    card.querySelectorAll("[data-status]").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        setIssueStatus(issue, button.dataset.status);
+      });
+    });
     card.addEventListener("click", () => selectIssue(issue));
     issueList.append(card);
   });
+}
+
+function setIssueStatus(issue, status) {
+  issue.status = status;
+  const card = document.querySelector(
+    `.inline-issue[data-issue-id="${issue.id}"]`,
+  );
+  if (card) {
+    card.dataset.status = status;
+    card.querySelector(".inline-status").textContent =
+      `Status: ${status}`;
+  }
+  window.dispatchEvent(
+    new CustomEvent("reportcheck:issue-status", {
+      detail: { issueId: issue.id, status },
+    }),
+  );
 }
 
 function selectIssue(issue) {

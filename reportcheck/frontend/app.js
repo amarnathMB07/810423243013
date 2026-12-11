@@ -7,6 +7,7 @@ const issueList = document.querySelector("#issue-list");
 const downloadButton = document.querySelector("#download-button");
 const viewerButton = document.querySelector("#viewer-button");
 const deepCheck = document.querySelector("#deep-check");
+const templateProfile = document.querySelector("#template-profile");
 const reviewProgress = document.querySelector("#review-progress");
 const progressStage = document.querySelector("#progress-stage");
 const progressPercent = document.querySelector("#progress-percent");
@@ -82,10 +83,13 @@ async function reviewReport() {
 
   try {
     const mode = deepCheck.checked ? "deep" : "fast";
-    const response = await fetch(`/api/review/async?mode=${mode}`, {
+    const response = await fetch(
+      `/api/review/async?mode=${mode}&template_profile=${templateProfile.value}`,
+      {
       method: "POST",
       body: form,
-    });
+      },
+    );
     const job = await response.json();
     if (!response.ok) {
       throw new Error(job.detail || "Review failed.");

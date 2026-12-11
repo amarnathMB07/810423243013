@@ -82,3 +82,29 @@ def test_fast_mode_marks_valid_doi_not_checked():
     verdicts = verify_citations(parsed, online=False)
 
     assert verdicts[0].status == "not_checked"
+
+
+def test_citation_verifier_combines_sources():
+    parsed = ParsedDocument(
+        filename="report.docx",
+        file_type="docx",
+        text=(
+            "References\n"
+            "Smith, J. (2024). Machine Learning Systems. Journal of AI. "
+            "DOI: 10.1234/example"
+        ),
+    )
+    metadata = {
+        "title": "Machine Learning Systems",
+        "authors": ["Smith"],
+        "year": "2024",
+        "journal": "Journal of AI",
+    }
+
+    verdicts = verify_citations(
+        parsed,
+        lookup_fns=[lambda _: metadata, lambda _: metadata],
+    )
+
+    assert verdicts[0].status == "verified"
+    assert verdicts[0].source_count == 2

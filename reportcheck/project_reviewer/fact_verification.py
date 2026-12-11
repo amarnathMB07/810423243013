@@ -17,6 +17,7 @@ CLAIM_PATTERN = re.compile(
 )
 NEGATION_PATTERN = re.compile(r"\b(?:not|never|no|without|false|incorrect)\b", re.I)
 WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+CROSSREF_SEARCH_API = "https://api.crossref.org/works"
 
 
 def extract_claims(text: str) -> list[str]:
@@ -33,8 +34,10 @@ def verify_claims(
     search_fn: Callable[[str], tuple[str, str, str, str] | None] | None = None,
     nli_fn: Callable[[str, str], tuple[str, float]] | None = None,
     parsed: ParsedDocument | None = None,
+    search_fns: list[Callable[[str], tuple[str, str, str, str] | None]] | None = None,
 ) -> list[ClaimVerdict]:
     search_fn = search_fn or wikipedia_search
+    search_functions = search_fns or [search_fn]
     verdicts = []
     claims = extract_claims(text)
     if not claims:
@@ -43,7 +46,11 @@ def verify_claims(
     def verify_one(claim: str) -> ClaimVerdict:
         location = locate_text(parsed, claim) if parsed else (None, "", None, None)
         try:
-            evidence = search_fn(_build_query(claim))
+            evidence_results = [
+                evidence
+                for function in search_functions
+                if (evidence := function(_build_query(claim))) is not None
+            ]
         except (requests.RequestException, ValueError, KeyError) as error:
             return ClaimVerdict(
                     claim=claim,
@@ -56,7 +63,7 @@ def verify_claims(
                     end_offset=location[3],
                 )
 
-        if evidence is None:
+        if not evidence_results:
             return ClaimVerdict(
                     claim=claim,
                     label="unverifiable",
@@ -68,6 +75,10 @@ def verify_claims(
                     end_offset=location[3],
                 )
 
+        evidence = max(
+            evidence_results,
+            key=lambda item: _overlap_score(claim, item[0]),
+        )
         excerpt, url, source, title = evidence
         method = "lexical"
         nli_error = ""
@@ -91,6 +102,7 @@ def verify_claims(
                 source=f"{source}: {title}",
                 method=method,
                 nli_error=nli_error,
+                source_count=len(evidence_results),
                 page_number=location[0],
                 excerpt=location[1],
                 start_offset=location[2],
@@ -177,6 +189,28 @@ def wikipedia_search(query: str) -> tuple[str, str, str, str] | None:
     return extract, url, "Wikipedia", title
 
 
+def crossref_claim_search(query: str) -> tuple[str, str, str, str] | None:
+    response = requests.get(
+        CROSSREF_SEARCH_API,
+        params={"query": query, "rows": 1},
+        headers={"User-Agent": "ProjectReportReviewer/1.0"},
+        timeout=8,
+    )
+    response.raise_for_status()
+    items = response.json().get("message", {}).get("items", [])
+    if not items:
+        return None
+    item = items[0]
+    title = (item.get("title") or [""])[0]
+    abstract = item.get("abstract", "")
+    evidence = abstract or title
+    if not evidence:
+        return None
+    doi = item.get("DOI", "")
+    url = f"https://doi.org/{doi}" if doi else item.get("URL", "")
+    return evidence, url, "Crossref", title
+
+
 def _build_query(claim: str) -> str:
     terms = re.findall(r"[A-Za-z][A-Za-z0-9-]{3,}", claim)
     return " ".join(dict.fromkeys(terms))[:160]
@@ -215,3 +249,9 @@ def _meaningful_terms(text: str) -> set[str]:
         for word in re.findall(r"[A-Za-z]{4,}", text)
         if word.lower() not in stop_words
     }
+
+
+def _overlap_score(claim: str, evidence: str) -> float:
+    claim_terms = _meaningful_terms(claim)
+    evidence_terms = _meaningful_terms(evidence)
+    return len(claim_terms & evidence_terms) / max(1, len(claim_terms))

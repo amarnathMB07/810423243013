@@ -15,14 +15,17 @@ DOI_PATTERN = re.compile(
 )
 DOI_PREFIX_PATTERN = re.compile(r"\bdoi\s*[:=]\s*(\S+)", re.IGNORECASE)
 CROSSREF_URL = "https://api.crossref.org/works/{doi}"
+SEMANTIC_SCHOLAR_URL = "https://api.semanticscholar.org/graph/v1/paper/DOI:{doi}"
 
 
 def verify_citations(
     parsed: ParsedDocument,
     lookup_fn: Callable[[str], dict[str, Any] | None] | None = None,
     online: bool = True,
+    lookup_fns: list[Callable[[str], dict[str, Any] | None]] | None = None,
 ) -> list[CitationVerdict]:
     lookup_fn = lookup_fn or crossref_lookup
+    lookup_functions = lookup_fns or [lookup_fn]
     verdicts: list[CitationVerdict] = []
     references = _reference_lines(parsed.text)
 
@@ -56,7 +59,11 @@ def verify_citations(
             )
 
         try:
-            metadata = lookup_fn(doi)
+            metadata_results = [
+                metadata
+                for function in lookup_functions
+                if (metadata := function(doi)) is not None
+            ]
         except (requests.RequestException, ValueError, KeyError) as error:
             return _verdict(
                     parsed,
@@ -67,7 +74,7 @@ def verify_citations(
                     error=f"Crossref lookup failed: {error}",
                 )
 
-        if metadata is None:
+        if not metadata_results:
             return _verdict(
                     parsed,
                     doi=doi,
@@ -77,6 +84,7 @@ def verify_citations(
                     error="Crossref did not return a matching work.",
                 )
 
+        metadata = _merge_metadata(metadata_results)
         mismatches = _metadata_mismatches(reference, metadata)
         status = "metadata_mismatch" if mismatches else "verified"
         return _verdict(
@@ -88,6 +96,7 @@ def verify_citations(
                 source_url=f"https://doi.org/{doi}",
                 metadata=metadata,
                 error=", ".join(mismatches),
+                source_count=len(metadata_results),
             )
 
     with ThreadPoolExecutor(max_workers=5) as executor:
@@ -157,6 +166,29 @@ def crossref_lookup(doi: str) -> dict[str, Any] | None:
     }
 
 
+def semantic_scholar_lookup(doi: str) -> dict[str, Any] | None:
+    response = requests.get(
+        SEMANTIC_SCHOLAR_URL.format(doi=doi),
+        params={"fields": "title,authors,year,venue"},
+        headers={"User-Agent": "ProjectReportReviewer/1.0"},
+        timeout=10,
+    )
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    message = response.json()
+    return {
+        "title": message.get("title", ""),
+        "authors": [
+            author.get("name", "").split()[-1]
+            for author in message.get("authors", [])
+            if author.get("name")
+        ],
+        "year": str(message.get("year", "")),
+        "journal": message.get("venue", ""),
+    }
+
+
 def _reference_lines(text: str) -> list[str]:
     references_match = re.search(r"(?is)\breferences?\b(.*)", text)
     section = references_match.group(1) if references_match else text
@@ -216,6 +248,7 @@ def _verdict(
     source_url: str = "",
     metadata: dict[str, Any] | None = None,
     error: str = "",
+    source_count: int = 0,
 ) -> CitationVerdict:
     location = locate_text(parsed, reference)
     return CitationVerdict(
@@ -228,4 +261,18 @@ def _verdict(
         error=error,
         page_number=location[0],
         excerpt=location[1],
+        source_count=source_count,
     )
+
+
+def _merge_metadata(metadata_results: list[dict[str, Any]]) -> dict[str, Any]:
+    merged: dict[str, Any] = {}
+    for key in ("title", "authors", "year", "journal"):
+        values = [metadata.get(key) for metadata in metadata_results if metadata.get(key)]
+        if not values:
+            continue
+        if key == "authors":
+            merged[key] = list(dict.fromkeys(author for value in values for author in value))
+        else:
+            merged[key] = values[0]
+    return merged

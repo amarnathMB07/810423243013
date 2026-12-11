@@ -295,6 +295,26 @@ nav a:hover {
   accent-color: #3d63f4;
 }
 
+.template-option {
+  max-width: 470px;
+  margin: 12px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.template-option select {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #cad5e1;
+  border-radius: 7px;
+  background: white;
+  color: #334155;
+}
+
 .upload-status {
   min-height: 24px;
   margin: 12px 0 0;

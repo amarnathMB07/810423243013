@@ -30,6 +30,7 @@ class ReviewIssue:
     excerpt: str = ""
     start_offset: int | None = None
     end_offset: int | None = None
+    status: str = "open"
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -46,6 +47,7 @@ class ClaimVerdict:
     error: str = ""
     method: str = "lexical"
     nli_error: str = ""
+    source_count: int = 0
     page_number: int | None = None
     excerpt: str = ""
     start_offset: int | None = None
@@ -66,6 +68,7 @@ class CitationVerdict:
     error: str = ""
     page_number: int | None = None
     excerpt: str = ""
+    source_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

@@ -14,16 +14,20 @@ from project_reviewer.authorship import assess_ai_use
 from project_reviewer.checkers import run_core_checks
 from project_reviewer.citation_verification import (
     citation_verification_to_issues,
+    crossref_lookup,
+    semantic_scholar_lookup,
     verify_citations,
 )
 from project_reviewer.extras import check_abstract_vs_results, generate_viva_questions
 from project_reviewer.fact_verification import (
+    crossref_claim_search,
     fact_verification_to_issues,
     verify_claims,
+    wikipedia_search,
 )
 from project_reviewer.models import ReviewResult
 from project_reviewer.nli import classify_claim
-from project_reviewer.parser import SUPPORTED_EXTENSIONS, parse_document
+from project_reviewer.parser import SUPPORTED_EXTENSIONS, parse_document, validate_upload
 from project_reviewer.pdf_export import create_review_pdf
 from project_reviewer.scoring import calculate_quality_score, severity_counts
 
@@ -58,6 +62,7 @@ def create_app() -> FastAPI:
     async def review_report(
         file: UploadFile = File(...),
         mode: str = "fast",
+        template_profile: str = "general",
     ) -> dict:
         if not file.filename:
             raise HTTPException(status_code=400, detail="A filename is required.")
@@ -84,7 +89,13 @@ def create_app() -> FastAPI:
             )
 
         try:
-            return _build_review(file_bytes, file.filename, mode)
+            validate_upload(file_bytes, file.filename, file.content_type or "")
+            return _build_review(
+                file_bytes,
+                file.filename,
+                mode,
+                template_profile,
+            )
         except (ValueError, OSError, RuntimeError, zipfile.BadZipFile) as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -93,6 +104,7 @@ def create_app() -> FastAPI:
         background_tasks: BackgroundTasks,
         file: UploadFile = File(...),
         mode: str = "fast",
+        template_profile: str = "general",
     ) -> dict:
         mode = mode.lower()
         if mode not in {"fast", "deep"}:
@@ -117,6 +129,11 @@ def create_app() -> FastAPI:
                 detail="The uploaded file exceeds the 20 MB limit.",
             )
 
+        try:
+            validate_upload(file_bytes, file.filename, file.content_type or "")
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
         job_id = str(uuid4())
         review_jobs[job_id] = {
             "status": "queued",
@@ -131,6 +148,7 @@ def create_app() -> FastAPI:
             file_bytes,
             file.filename,
             mode,
+            template_profile,
         )
         return {"job_id": job_id, "status": "queued"}
 
@@ -183,6 +201,7 @@ def _build_review(
     file_bytes: bytes,
     filename: str,
     mode: str,
+    template_profile: str = "general",
     progress_callback=None,
 ) -> dict:
     def update(stage: str, progress: int) -> None:
@@ -197,10 +216,18 @@ def _build_review(
 
     deep = mode == "deep"
     update("Checking structure and language", 35)
-    issues = run_core_checks(parsed, use_language_tool=deep)
+    issues = run_core_checks(
+        parsed,
+        use_language_tool=deep,
+        template_profile=template_profile,
+    )
 
     update("Checking citations", 55)
-    citation_verification = verify_citations(parsed, online=deep)
+    citation_verification = verify_citations(
+        parsed,
+        online=deep,
+        lookup_fns=[crossref_lookup, semantic_scholar_lookup],
+    )
     issues.extend(citation_verification_to_issues(citation_verification))
 
     update("Checking factual claims", 70)
@@ -211,7 +238,12 @@ def _build_review(
         else None
     )
     fact_verification = (
-        verify_claims(parsed.text, nli_fn=nli_fn, parsed=parsed)
+        verify_claims(
+            parsed.text,
+            nli_fn=nli_fn,
+            parsed=parsed,
+            search_fns=[wikipedia_search, crossref_claim_search],
+        )
         if deep
         else _fast_fact_verification(parsed)
     )
@@ -250,6 +282,7 @@ def _run_review_job(
     file_bytes: bytes,
     filename: str,
     mode: str,
+    template_profile: str,
 ) -> None:
     job = review_jobs[job_id]
 
@@ -264,7 +297,13 @@ def _run_review_job(
         job["status"] = "running"
         job["stage"] = "Starting"
         job["progress"] = 5
-        result = _build_review(file_bytes, filename, mode, update)
+        result = _build_review(
+            file_bytes,
+            filename,
+            mode,
+            template_profile,
+            update,
+        )
         if job.get("cancelled"):
             return
         job["status"] = "completed"

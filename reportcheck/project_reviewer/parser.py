@@ -1,5 +1,6 @@
 import io
 import re
+import zipfile
 
 import fitz
 from docx import Document
@@ -8,6 +9,37 @@ from project_reviewer.models import ParsedDocument
 
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx"}
+
+
+def validate_upload(
+    file_bytes: bytes,
+    filename: str,
+    content_type: str = "",
+) -> None:
+    extension = _extension(filename)
+    if extension not in SUPPORTED_EXTENSIONS:
+        raise ValueError("Unsupported file type. Upload a PDF or DOCX file.")
+
+    if extension == ".pdf":
+        if not file_bytes.startswith(b"%PDF-"):
+            raise ValueError("The PDF file signature is invalid.")
+        if content_type and content_type not in {
+            "application/pdf",
+            "application/octet-stream",
+        }:
+            raise ValueError("The uploaded file MIME type does not match PDF.")
+        return
+
+    if not zipfile.is_zipfile(io.BytesIO(file_bytes)):
+        raise ValueError("The DOCX file signature is invalid.")
+    with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
+        if "[Content_Types].xml" not in archive.namelist():
+            raise ValueError("The DOCX package is incomplete.")
+    if content_type and content_type not in {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/octet-stream",
+    }:
+        raise ValueError("The uploaded file MIME type does not match DOCX.")
 
 
 def parse_document(file_bytes: bytes, filename: str) -> ParsedDocument:
