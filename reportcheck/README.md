@@ -19,6 +19,8 @@ baseline core checks, and returns a quality score and issue list.
 - File-signature and MIME upload validation
 - Issue workflow with open, fixed, and dismissed states
 - Classification metrics for academic evaluation
+- Calibrated section-level AI-use likelihood with optional provider API
+- Weighted, explainable 100-point report-quality rubric
 - Baseline claim extraction
 - Retrieval-backed claim verification
 - NLI-based supported/contradicted/unverifiable verdicts
@@ -79,6 +81,10 @@ panel.
 Fast mode performs local checks. Deep mode enables LanguageTool, NLI,
 Wikipedia/Crossref fact evidence, and Crossref/Semantic Scholar citation
 verification. The template selector supports general and academic profiles.
+
+AI-use scoring uses a calibrated local heuristic by default. Set
+`AI_DETECTION_API_URL` and optionally `AI_DETECTION_API_KEY` to use an external
+provider. Provider failures fall back to the local method and are recorded.
 
 After a review, choose **View report pages** to open the inline split-screen
 viewer. The uploaded file and result remain in the current browser tab only;

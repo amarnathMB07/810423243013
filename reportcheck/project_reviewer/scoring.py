@@ -16,9 +16,44 @@ SEVERITY_LABELS = {
 }
 
 
+WEIGHTS = {
+    "structure": 25,
+    "language": 20,
+    "numeric": 15,
+    "citation": 20,
+    "fact_verification": 20,
+}
+
+
 def calculate_quality_score(issues: list[ReviewIssue]) -> int:
-    penalty = sum(PENALTIES.get(issue.severity, 0) for issue in issues)
-    return max(0, 100 - penalty)
+    return calculate_quality_breakdown(issues)["overall"]
+
+
+def calculate_quality_breakdown(issues: list[ReviewIssue]) -> dict[str, object]:
+    breakdown: dict[str, int] = {}
+    for module, weight in WEIGHTS.items():
+        module_issues = [issue for issue in issues if issue.module == module]
+        penalty = sum(PENALTIES.get(issue.severity, 0) for issue in module_issues)
+        breakdown[module] = max(0, weight - min(weight, penalty))
+
+    overall = round(sum(breakdown.values()) / sum(WEIGHTS.values()) * 100)
+    return {
+        "overall": max(0, min(100, overall)),
+        "dimensions": breakdown,
+        "weights": WEIGHTS,
+        "grade": _grade(overall),
+        "confidence": "high" if len(issues) >= 2 else "medium",
+    }
+
+
+def _grade(score: int) -> str:
+    if score >= 90:
+        return "Excellent"
+    if score >= 75:
+        return "Good"
+    if score >= 60:
+        return "Needs improvement"
+    return "Requires major revision"
 
 
 def severity_counts(issues: list[ReviewIssue]) -> dict[str, int]:

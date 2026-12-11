@@ -497,6 +497,66 @@ nav a:hover {
   font-size: 11px;
 }
 
+.quality-breakdown {
+  margin: 0 0 26px;
+  padding: 18px;
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 20px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.quality-breakdown > div:first-child {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.quality-breakdown > div:first-child span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.quality-breakdown > div:first-child strong {
+  font-size: 21px;
+}
+
+.quality-dimensions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+
+.quality-dimension {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #64748b;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.quality-dimension strong {
+  color: #111827;
+  font-size: 13px;
+}
+
+.dimension-track {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dde5ee;
+}
+
+.dimension-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3d63f4, #10b7bd);
+}
+
 .module-tabs {
   display: flex;
   gap: 4px;
@@ -707,6 +767,14 @@ footer p {
   .check-grid,
   .dashboard-header {
     grid-template-columns: 1fr;
+  }
+
+  .quality-breakdown {
+    grid-template-columns: 1fr;
+  }
+
+  .quality-dimensions {
+    grid-template-columns: 1fr 1fr;
   }
 
   .dashboard-header {

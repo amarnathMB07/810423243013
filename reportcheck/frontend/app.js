@@ -201,6 +201,11 @@ function renderResult(result) {
     result.ai_use_assessment.score;
   document.querySelector("#ai-assessment").textContent =
     result.ai_use_assessment.assessment;
+  document.querySelector("#ai-confidence").textContent =
+    `Confidence: ${result.ai_use_assessment.confidence}`;
+  document.querySelector("#ai-method").textContent =
+    `Method: ${result.ai_use_assessment.method}`;
+  renderQualityBreakdown(result.quality_breakdown);
 
   renderSeveritySummary(result.issues);
   renderModuleTabs(result.issues);
@@ -208,6 +213,23 @@ function renderResult(result) {
   renderIssues();
   reviewResult.hidden = false;
   reviewResult.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderQualityBreakdown(breakdown) {
+  document.querySelector("#quality-grade").textContent =
+    breakdown.grade || "-";
+  const dimensions = document.querySelector("#quality-dimensions");
+  dimensions.replaceChildren();
+  Object.entries(breakdown.dimensions || {}).forEach(([name, points]) => {
+    const weight = breakdown.weights[name];
+    const item = document.createElement("div");
+    item.className = "quality-dimension";
+    item.innerHTML =
+      `<span>${name.replace("_", " ")}</span>` +
+      `<strong>${points}/${weight}</strong>` +
+      `<div class="dimension-track"><i style="width:${(points / weight) * 100}%"></i></div>`;
+    dimensions.append(item);
+  });
 }
 
 function openViewer() {

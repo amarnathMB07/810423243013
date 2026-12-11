@@ -81,6 +81,10 @@ class AuthorshipAssessment:
     confidence: str
     human_review_required: bool
     indicators: list[str] = field(default_factory=list)
+    method: str = "calibrated_heuristic"
+    section_scores: dict[str, int] = field(default_factory=dict)
+    probability: float = 0.0
+    provider_error: str = ""
     disclaimer: str = (
         "This is a heuristic estimate, not proof of AI authorship. "
         "Human review is required."
@@ -105,6 +109,7 @@ class ReviewResult:
     abstract_vs_results: dict[str, Any] = field(default_factory=dict)
     viva_questions: list[str] = field(default_factory=list)
     severity_counts: dict[str, int] = field(default_factory=dict)
+    quality_breakdown: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

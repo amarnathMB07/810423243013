@@ -29,7 +29,11 @@ from project_reviewer.models import ReviewResult
 from project_reviewer.nli import classify_claim
 from project_reviewer.parser import SUPPORTED_EXTENSIONS, parse_document, validate_upload
 from project_reviewer.pdf_export import create_review_pdf
-from project_reviewer.scoring import calculate_quality_score, severity_counts
+from project_reviewer.scoring import (
+    calculate_quality_breakdown,
+    calculate_quality_score,
+    severity_counts,
+)
 
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -272,6 +276,7 @@ def _build_review(
         abstract_vs_results=check_abstract_vs_results(parsed),
         viva_questions=generate_viva_questions(parsed),
         severity_counts=severity_counts(issues),
+        quality_breakdown=calculate_quality_breakdown(issues),
     )
     update("Finalizing report", 100)
     return result.to_dict()
