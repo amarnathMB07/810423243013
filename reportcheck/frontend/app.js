@@ -206,6 +206,7 @@ function renderResult(result) {
   document.querySelector("#ai-method").textContent =
     `Method: ${result.ai_use_assessment.method}`;
   renderQualityBreakdown(result.quality_breakdown);
+  renderFactVerification(result.fact_verification || []);
 
   renderSeveritySummary(result.issues);
   renderModuleTabs(result.issues);
@@ -224,11 +225,46 @@ function renderQualityBreakdown(breakdown) {
     const weight = breakdown.weights[name];
     const item = document.createElement("div");
     item.className = "quality-dimension";
+    const deductions = breakdown.deductions?.[name] || [];
+    const details = deductions.length
+      ? `<details><summary>Why marks were deducted</summary>${deductions.map(
+          (deduction) =>
+            `<p>${deduction.title} · ${severityLabel(deduction.severity)} · -${deduction.penalty}</p>`,
+        ).join("")}</details>`
+      : `<p class="no-deductions">No deductions</p>`;
     item.innerHTML =
       `<span>${name.replace("_", " ")}</span>` +
       `<strong>${points}/${weight}</strong>` +
-      `<div class="dimension-track"><i style="width:${(points / weight) * 100}%"></i></div>`;
+      `<div class="dimension-track"><i style="width:${(points / weight) * 100}%"></i></div>` +
+      details;
     dimensions.append(item);
+  });
+}
+
+function renderFactVerification(verdicts) {
+  const list = document.querySelector("#fact-verification-list");
+  list.replaceChildren();
+  if (!verdicts.length) {
+    list.innerHTML = "<p>No factual claims were detected.</p>";
+    return;
+  }
+  verdicts.forEach((verdict) => {
+    const card = document.createElement("article");
+    card.className = "fact-verdict";
+    const label = {
+      supported: "Supported",
+      contradicted: "Contradicted",
+      unverifiable: "Not verified",
+    }[verdict.label] || verdict.label;
+    const source = verdict.evidence_url
+      ? `<a href="${escapeHtml(verdict.evidence_url)}" target="_blank" rel="noopener noreferrer">Open source</a>`
+      : "<span>No source found</span>";
+    card.innerHTML =
+      `<strong>${escapeHtml(verdict.claim)}</strong>` +
+      `<p><b>Verdict:</b> ${label}</p>` +
+      `<p><b>Evidence:</b> ${escapeHtml(verdict.evidence_excerpt || verdict.error || "No evidence excerpt.")}</p>` +
+      `<p><b>Source:</b> ${source}</p>`;
+    list.append(card);
   });
 }
 
@@ -248,11 +284,12 @@ function renderSeveritySummary(issues) {
     ["critical", "Critical"],
     ["high", "Major"],
     ["medium", "Minor"],
+    ["low", "Low"],
   ].forEach(([severity, label]) => {
     const count = issues.filter(
       (issue) =>
         issue.severity === severity ||
-        (severity === "medium" && issue.severity === "low"),
+        false,
     ).length;
     const item = document.createElement("div");
     item.className = "severity-count";
@@ -291,8 +328,13 @@ function renderModuleTabs(issues) {
 
 function renderSeverityFilters() {
   severityFilters.replaceChildren();
-  ["critical", "high", "medium", "low"].forEach((severity) => {
-    const label = document.createElement("label");
+  [
+    ["critical", "Critical"],
+    ["high", "Major"],
+    ["medium", "Minor"],
+    ["low", "Low"],
+  ].forEach(([severity, labelText]) => {
+    const labelElement = document.createElement("label");
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = activeSeverities.has(severity);
@@ -301,8 +343,8 @@ function renderSeverityFilters() {
       else activeSeverities.delete(severity);
       renderIssues();
     });
-    label.append(checkbox, document.createTextNode(severity));
-    severityFilters.append(label);
+    labelElement.append(checkbox, document.createTextNode(labelText));
+    severityFilters.append(labelElement);
   });
 }
 
@@ -327,7 +369,7 @@ function renderIssues() {
     header.className = "issue-header";
     const badge = document.createElement("span");
     badge.className = "severity-badge";
-    badge.textContent = issue.severity.toUpperCase();
+    badge.textContent = severityLabel(issue.severity);
     const title = document.createElement("strong");
     title.textContent = issue.title;
     header.append(badge, title);
@@ -346,6 +388,25 @@ function renderIssues() {
     fix.textContent = `Fix: ${issue.suggestion}`;
 
     card.append(header, location, description, fix);
+    if (issue.source_url) {
+      const source = document.createElement("p");
+      source.className = "issue-source";
+      source.innerHTML =
+        `<b>${escapeHtml(issue.verdict_label || "Evidence")}:</b> ` +
+        `<a href="${escapeHtml(issue.source_url)}" target="_blank" rel="noopener noreferrer">Open source</a>`;
+      card.append(source);
+    } else if (issue.evidence_status === "no_source_found") {
+      const source = document.createElement("p");
+      source.className = "issue-source";
+      source.textContent = "No source found";
+      card.append(source);
+    }
+    if (issue.evidence_excerpt) {
+      const evidence = document.createElement("p");
+      evidence.className = "issue-evidence";
+      evidence.textContent = `Evidence: ${issue.evidence_excerpt}`;
+      card.append(evidence);
+    }
     if (issue.excerpt) {
       const excerpt = document.createElement("p");
       excerpt.className = "issue-excerpt";
@@ -353,7 +414,26 @@ function renderIssues() {
       card.append(excerpt);
     }
     issueList.append(card);
+    card.addEventListener("click", () => {
+      issue.id = issue.id ?? index;
+      window.openInlineViewer(latestResult, selectedFile, issue.id);
+    });
   });
+}
+
+function severityLabel(severity) {
+  return {
+    critical: "Critical",
+    high: "Major",
+    medium: "Minor",
+    low: "Low",
+  }[severity] || severity;
+}
+
+function escapeHtml(value) {
+  const element = document.createElement("div");
+  element.textContent = value;
+  return element.innerHTML;
 }
 
 async function downloadPdf() {

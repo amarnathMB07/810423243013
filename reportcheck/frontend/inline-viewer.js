@@ -23,7 +23,7 @@ closeButton.addEventListener("click", () => {
 
 clearButton.addEventListener("click", clearHighlight);
 
-window.openInlineViewer = async (reviewResult, file) => {
+window.openInlineViewer = async (reviewResult, file, issueId = null) => {
   result = reviewResult;
   selectedFile = file;
   activeIssueId = null;
@@ -40,6 +40,9 @@ window.openInlineViewer = async (reviewResult, file) => {
     await renderPdf(selectedFile);
   } else {
     renderTextPages(result.parsed.pages || [result.parsed.text]);
+  }
+  if (issueId !== null) {
+    selectIssue(result.issues[issueId]);
   }
 };
 
@@ -205,12 +208,15 @@ function renderIssueList() {
     card.innerHTML = `
       <div class="inline-issue-top">
         <strong>${escapeHtml(issue.title)}</strong>
-        <span class="inline-severity">${escapeHtml(issue.severity)}</span>
+        <span class="inline-severity">${severityLabel(issue.severity)}</span>
       </div>
       <p>${issue.page_number ? `Page ${issue.page_number}` : "Report-wide"}</p>
       <p class="inline-reason"><b>Reason:</b> ${escapeHtml(issue.description)}</p>
       <p class="inline-fix"><b>Improved area:</b> ${escapeHtml(issue.suggestion)}</p>
-      ${issue.excerpt ? `<p class="inline-evidence"><b>Evidence:</b> ${escapeHtml(issue.excerpt.trim())}</p>` : ""}
+      ${issue.source_url ? `<p class="inline-evidence"><b>${escapeHtml(issue.verdict_label || "Evidence")}:</b> <a href="${escapeHtml(issue.source_url)}" target="_blank" rel="noopener noreferrer">Open source</a></p>` : ""}
+      ${issue.evidence_excerpt ? `<p class="inline-evidence"><b>Evidence:</b> ${escapeHtml(issue.evidence_excerpt)}</p>` : ""}
+      ${issue.evidence_status === "no_source_found" ? `<p class="inline-evidence"><b>Evidence:</b> No source found</p>` : ""}
+      ${issue.excerpt ? `<p class="inline-evidence"><b>Report text:</b> ${escapeHtml(issue.excerpt.trim())}</p>` : ""}
       <div class="inline-status-controls">
         <span class="inline-status">Status: ${escapeHtml(issue.status || "open")}</span>
         <button type="button" data-status="fixed">Mark fixed</button>
@@ -392,4 +398,13 @@ function escapeHtml(value) {
   const element = document.createElement("div");
   element.textContent = value;
   return element.innerHTML;
+}
+
+function severityLabel(severity) {
+  return {
+    critical: "Critical",
+    high: "Major",
+    medium: "Minor",
+    low: "Low",
+  }[severity] || severity;
 }

@@ -94,3 +94,20 @@ def test_fact_verifier_combines_multiple_sources():
     )
 
     assert verdicts[0].source_count == 2
+
+
+def test_fact_verifier_evidence_excerpt_uses_full_sentence():
+    evidence = (
+        "Python is a programming language. "
+        "It is used for many applications.",
+        "https://example.com/python",
+        "Test source",
+        "Python",
+    )
+
+    verdicts = verify_claims(
+        "The system shows that Python is a programming language.",
+        search_fn=lambda _: evidence,
+    )
+
+    assert verdicts[0].evidence_excerpt.endswith("applications.")

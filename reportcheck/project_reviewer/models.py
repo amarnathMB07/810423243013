@@ -31,6 +31,10 @@ class ReviewIssue:
     start_offset: int | None = None
     end_offset: int | None = None
     status: str = "open"
+    source_url: str = ""
+    evidence_excerpt: str = ""
+    verdict_label: str = ""
+    evidence_status: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

@@ -69,9 +69,12 @@ def check_language(
 ) -> list[ReviewIssue]:
     issues: list[ReviewIssue] = []
     repeated_word = re.compile(r"\b([A-Za-z]{2,})\s+\1\b", re.IGNORECASE)
-    repeated = repeated_word.findall(parsed.text)
+    repeated_matches = list(repeated_word.finditer(parsed.text))
+    repeated = [match.group(0) for match in repeated_matches]
     if repeated:
-        common = Counter(word.lower() for word in repeated).most_common(3)
+        common = Counter(
+            match.group(1).lower() for match in repeated_matches
+        ).most_common(3)
         evidence = repeated[0]
         location = locate_text(parsed, evidence)
         issues.append(

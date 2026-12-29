@@ -97,7 +97,7 @@ def verify_claims(
                 claim=claim,
                 label=label,
                 confidence=confidence,
-                evidence_excerpt=excerpt[:500],
+                evidence_excerpt=_sentence_excerpt(excerpt),
                 evidence_url=url,
                 source=f"{source}: {title}",
                 method=method,
@@ -135,6 +135,18 @@ def fact_verification_to_issues(verdicts: list[ClaimVerdict]) -> list[ReviewIssu
                 description=verdict.claim,
                 suggestion="Review the claim and attach authoritative evidence before submitting.",
                 evidence=verdict.evidence_url or verdict.error,
+                source_url=verdict.evidence_url,
+                evidence_excerpt=_sentence_excerpt(verdict.evidence_excerpt),
+                verdict_label={
+                    "supported": "Supported",
+                    "contradicted": "Contradicted",
+                    "unverifiable": "Not verified",
+                }.get(verdict.label, verdict.label),
+                evidence_status=(
+                    "source_found"
+                    if verdict.evidence_url
+                    else "no_source_found"
+                ),
                 confidence=verdict.confidence,
                 page_number=verdict.page_number,
                 excerpt=verdict.excerpt,
@@ -249,6 +261,24 @@ def _meaningful_terms(text: str) -> set[str]:
         for word in re.findall(r"[A-Za-z]{4,}", text)
         if word.lower() not in stop_words
     }
+
+
+def _sentence_excerpt(text: str, max_chars: int = 500) -> str:
+    text = re.sub(r"\s+", " ", text or "").strip()
+    if not text:
+        return ""
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    selected = []
+    length = 0
+    for sentence in sentences:
+        if selected and length + len(sentence) + 1 > max_chars:
+            break
+        selected.append(sentence)
+        length += len(sentence) + 1
+    result = " ".join(selected).strip()
+    if len(result) <= max_chars:
+        return result
+    return result[:max_chars].rsplit(" ", 1)[0].rstrip(" ,;") + "..."
 
 
 def _overlap_score(claim: str, evidence: str) -> float:

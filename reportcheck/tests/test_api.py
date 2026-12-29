@@ -116,7 +116,7 @@ def test_reviews_docx_in_memory():
     assert result["quality_score"] <= 100
     assert result["issue_count"] == len(result["issues"])
     assert "citation_verification" in result
-    assert set(result["severity_counts"]) == {"critical", "major", "minor"}
+    assert set(result["severity_counts"]) == {"critical", "major", "minor", "low"}
     assert all("page_number" in issue for issue in result["issues"])
     assert result["ai_use_assessment"]["human_review_required"] is True
     assert "abstract_vs_results" in result
