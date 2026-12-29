@@ -497,6 +497,26 @@ nav a:hover {
   font-size: 11px;
 }
 
+.ai-section-scores {
+  margin-top: 12px;
+  display: grid;
+  gap: 7px;
+  text-align: left;
+}
+
+.ai-section-score {
+  display: grid;
+  gap: 3px;
+  color: #64748b;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+
+.ai-section-score strong {
+  color: #334155;
+  font-size: 11px;
+}
+
 .quality-breakdown {
   margin: 0 0 26px;
   padding: 18px;

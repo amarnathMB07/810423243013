@@ -10,7 +10,9 @@ services:
     autoDeploy: true
     envVars:
       - key: LANGUAGE_TOOL_ENABLED
-        value: "false"
+        value: "true"
+      - key: LANGUAGE_TOOL_API_URL
+        value: "https://api.languagetool.org/v2/check"
       - key: NLI_ENABLED
         value: "false"
       - key: PYTHON_VERSION

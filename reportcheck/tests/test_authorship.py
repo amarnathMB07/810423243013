@@ -49,3 +49,13 @@ def test_section_scores_are_returned():
 
     assert assessment.section_scores
     assert "introduction" in assessment.section_scores
+
+
+def test_provider_failure_falls_back_to_local():
+    assessment = assess_ai_use(
+        "This is a short report.",
+        provider_fn=lambda _: (_ for _ in ()).throw(ValueError("provider failed")),
+    )
+
+    assert assessment.method == "calibrated_heuristic"
+    assert assessment.provider_error

@@ -222,7 +222,7 @@ def _build_review(
     update("Checking structure and language", 35)
     issues = run_core_checks(
         parsed,
-        use_language_tool=deep,
+        use_language_tool=True,
         template_profile=template_profile,
     )
 

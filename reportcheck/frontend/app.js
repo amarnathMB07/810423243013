@@ -205,6 +205,9 @@ function renderResult(result) {
     `Confidence: ${result.ai_use_assessment.confidence}`;
   document.querySelector("#ai-method").textContent =
     `Method: ${result.ai_use_assessment.method}`;
+  document.querySelector("#ai-disclaimer").textContent =
+    result.ai_use_assessment.disclaimer;
+  renderAiSectionScores(result.ai_use_assessment.section_scores || {});
   renderQualityBreakdown(result.quality_breakdown);
   renderFactVerification(result.fact_verification || []);
 
@@ -214,6 +217,20 @@ function renderResult(result) {
   renderIssues();
   reviewResult.hidden = false;
   reviewResult.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderAiSectionScores(sectionScores) {
+  const container = document.querySelector("#ai-section-scores");
+  container.replaceChildren();
+  Object.entries(sectionScores).forEach(([section, score]) => {
+    const item = document.createElement("div");
+    item.className = "ai-section-score";
+    item.innerHTML =
+      `<span>${section}</span>` +
+      `<strong>${score}% AI-use likelihood</strong>` +
+      `<div class="dimension-track"><i style="width:${score}%"></i></div>`;
+    container.append(item);
+  });
 }
 
 function renderQualityBreakdown(breakdown) {
