@@ -265,6 +265,12 @@ function renderFactVerification(verdicts) {
     list.innerHTML = "<p>No factual claims were detected.</p>";
     return;
   }
+  const header = document.createElement("div");
+  header.className = "fact-header";
+  header.innerHTML =
+    "<span>Claim</span><span>Verdict</span><span>Evidence</span>" +
+    "<span>Source</span><span>Page</span><span>Sources</span><span>Confidence</span>";
+  list.append(header);
   verdicts.forEach((verdict) => {
     const card = document.createElement("article");
     card.className = "fact-verdict";
@@ -274,13 +280,16 @@ function renderFactVerification(verdicts) {
       unverifiable: "Not verified",
     }[verdict.label] || verdict.label;
     const source = verdict.evidence_url
-      ? `<a href="${escapeHtml(verdict.evidence_url)}" target="_blank" rel="noopener noreferrer">Open source</a>`
+      ? `<a href="${escapeHtml(verdict.evidence_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(verdict.source || "Open source")}</a>`
       : "<span>No source found</span>";
     card.innerHTML =
-      `<strong>${escapeHtml(verdict.claim)}</strong>` +
-      `<p><b>Verdict:</b> ${label}</p>` +
-      `<p><b>Evidence:</b> ${escapeHtml(verdict.evidence_excerpt || verdict.error || "No evidence excerpt.")}</p>` +
-      `<p><b>Source:</b> ${source}</p>`;
+      `<div class="fact-cell fact-claim"><b>Claim</b><span>${escapeHtml(verdict.claim)}</span></div>` +
+      `<div class="fact-cell fact-verdict-label ${verdict.label}"><b>Verdict</b><span>${label}</span></div>` +
+      `<div class="fact-cell fact-evidence"><b>Evidence</b><span>${escapeHtml(verdict.evidence_excerpt || verdict.error || "No evidence excerpt.")}</span></div>` +
+      `<div class="fact-cell fact-source"><b>Source</b>${source}</div>` +
+      `<div class="fact-cell fact-page"><b>Page</b><span>${verdict.page_number || "Report-wide"}</span></div>` +
+      `<div class="fact-cell fact-source-count"><b>Sources</b><span>${verdict.source_count || 0}</span></div>` +
+      `<div class="fact-cell fact-confidence"><b>Confidence</b><span>${Math.round((verdict.confidence || 0) * 100)}%</span></div>`;
     list.append(card);
   });
 }
