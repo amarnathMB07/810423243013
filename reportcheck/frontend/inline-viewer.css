@@ -138,6 +138,20 @@
   box-shadow: 0 0 0 2px #dc2626;
 }
 
+.issue-highlight-box {
+  position: absolute;
+  z-index: 4;
+  border-radius: 2px;
+  background: rgba(245, 158, 11, 0.32);
+  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.35);
+  pointer-events: none;
+}
+
+.issue-highlight-box.active-highlight {
+  background: rgba(239, 68, 68, 0.38);
+  box-shadow: 0 0 0 2px #dc2626;
+}
+
 .inline-text-page {
   min-height: 500px;
   padding: 70px;

@@ -9,5 +9,7 @@ htmlcov/
 .env.*
 !.env.example
 *.zip
+*.sqlite3
+*.db
 versions/
 bin/

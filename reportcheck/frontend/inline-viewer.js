@@ -38,6 +38,19 @@ window.openInlineViewer = async (reviewResult, file, issueId = null) => {
 
   if (result.file_type === "pdf" && selectedFile) {
     await renderPdf(selectedFile);
+  } else if (result.file_type === "docx" && selectedFile) {
+    const form = new FormData();
+    form.append("file", selectedFile);
+    try {
+      const response = await fetch("/api/convert/docx", {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok) throw new Error("DOCX conversion failed.");
+      await renderPdf(await response.blob());
+    } catch {
+      renderTextPages(result.parsed.pages || [result.parsed.text]);
+    }
   } else {
     renderTextPages(result.parsed.pages || [result.parsed.text]);
   }
@@ -205,6 +218,10 @@ function renderIssueList() {
     const card = document.createElement("article");
     card.className = `inline-issue ${issue.severity}`;
     card.dataset.issueId = index;
+    const savedStatus = localStorage.getItem(
+      `reportcheck:issue-status:${result.filename}:${index}`,
+    );
+    issue.status = savedStatus || issue.status || "open";
     card.innerHTML = `
       <div class="inline-issue-top">
         <strong>${escapeHtml(issue.title)}</strong>
@@ -248,6 +265,10 @@ function setIssueStatus(issue, status) {
     new CustomEvent("reportcheck:issue-status", {
       detail: { issueId: issue.id, status },
     }),
+  );
+  localStorage.setItem(
+    `reportcheck:issue-status:${result.filename}:${issue.id}`,
+    status,
   );
 }
 
@@ -315,6 +336,25 @@ function markPdfPage(shell, pageNumber) {
           currentIds.push(String(issue.id));
           spanRange.span.dataset.issueIds = currentIds.filter(Boolean).join(" ");
         }
+        createHighlightBox(shell, spanRange.span, issue.id);
+      }
+
+      function createHighlightBox(shell, span, issueId) {
+        const content = shell.querySelector(".inline-page-content");
+        const contentRect = content.getBoundingClientRect();
+        const rect = span.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const box = document.createElement("div");
+        box.className = "issue-highlight-box";
+        box.dataset.issueId = issueId;
+        box.style.left = `${rect.left - contentRect.left}px`;
+        box.style.top = `${rect.top - contentRect.top}px`;
+        box.style.width = `${rect.width}px`;
+        box.style.height = `${rect.height}px`;
+        if (activeIssueId === issueId) {
+          box.classList.add("active-highlight");
+        }
+        content.append(box);
       }
     });
   });

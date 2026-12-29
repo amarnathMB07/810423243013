@@ -87,6 +87,26 @@ def test_missing_review_job_returns_not_found():
     assert response.status_code == 404
 
 
+def test_docx_conversion_requires_libreoffice():
+    document = Document()
+    document.add_paragraph("Test")
+    stream = BytesIO()
+    document.save(stream)
+
+    response = client.post(
+        "/api/convert/docx",
+        files={
+            "file": (
+                "report.docx",
+                stream.getvalue(),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+        },
+    )
+
+    assert response.status_code in {200, 503}
+
+
 def test_reviews_docx_in_memory():
     document = Document()
     for heading in (

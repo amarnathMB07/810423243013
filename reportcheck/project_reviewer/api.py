@@ -1,6 +1,9 @@
 import re
 import os
 import zipfile
+import subprocess
+import tempfile
+import shutil
 from uuid import uuid4
 from typing import Any
 
@@ -26,6 +29,7 @@ from project_reviewer.fact_verification import (
     wikipedia_search,
 )
 from project_reviewer.models import ReviewResult
+from project_reviewer.job_store import get_job, set_job, update_job
 from project_reviewer.nli import classify_claim
 from project_reviewer.parser import SUPPORTED_EXTENSIONS, parse_document, validate_upload
 from project_reviewer.pdf_export import create_review_pdf
@@ -38,7 +42,6 @@ from project_reviewer.scoring import (
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
-review_jobs: dict[str, dict[str, Any]] = {}
 
 
 class ReviewCancelled(Exception):
@@ -139,13 +142,13 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
         job_id = str(uuid4())
-        review_jobs[job_id] = {
+        set_job(job_id, {
             "status": "queued",
             "stage": "Queued",
             "progress": 0,
             "result": None,
             "error": None,
-        }
+        })
         background_tasks.add_task(
             _run_review_job,
             job_id,
@@ -158,22 +161,24 @@ def create_app() -> FastAPI:
 
     @app.get("/api/review/job/{job_id}")
     def review_job_status(job_id: str) -> dict:
-        job = review_jobs.get(job_id)
+        job = get_job(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail="Review job not found.")
         return {key: value for key, value in job.items() if key != "cancelled"}
 
     @app.delete("/api/review/job/{job_id}")
     def cancel_review_job(job_id: str) -> dict:
-        job = review_jobs.get(job_id)
+        job = get_job(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail="Review job not found.")
         if job["status"] in {"completed", "failed"}:
             return {"job_id": job_id, "status": job["status"]}
-        job["status"] = "cancelled"
-        job["stage"] = "Cancelled"
-        job["progress"] = 0
-        job["cancelled"] = True
+        update_job(job_id, {
+            "status": "cancelled",
+            "stage": "Cancelled",
+            "progress": 0,
+            "cancelled": True,
+        })
         return {"job_id": job_id, "status": "cancelled"}
 
     @app.post("/api/export/pdf")
@@ -194,6 +199,56 @@ def create_app() -> FastAPI:
                 "Content-Disposition": f'attachment; filename="{safe_filename}-review.pdf"',
             },
         )
+
+    @app.post("/api/convert/docx")
+    async def convert_docx(file: UploadFile = File(...)) -> Response:
+        if not file.filename or not file.filename.lower().endswith(".docx"):
+            raise HTTPException(status_code=400, detail="A DOCX file is required.")
+        file_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(file_bytes) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="The file exceeds 20 MB.")
+        try:
+            validate_upload(file_bytes, file.filename, file.content_type or "")
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        libreoffice = shutil.which("libreoffice") or shutil.which("soffice")
+        if not libreoffice:
+            raise HTTPException(
+                status_code=503,
+                detail="DOCX conversion is unavailable on this server.",
+            )
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / file.filename
+            source.write_bytes(file_bytes)
+            completed = subprocess.run(
+                [
+                    libreoffice,
+                    "--headless",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    directory,
+                    str(source),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            if completed.returncode != 0:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"DOCX conversion failed: {completed.stderr}",
+                )
+            converted = source.with_suffix(".pdf")
+            if not converted.exists():
+                raise HTTPException(
+                    status_code=500,
+                    detail="DOCX conversion did not produce a PDF.",
+                )
+            return Response(
+                content=converted.read_bytes(),
+                media_type="application/pdf",
+            )
 
     return app
 
@@ -289,19 +344,23 @@ def _run_review_job(
     mode: str,
     template_profile: str,
 ) -> None:
-    job = review_jobs[job_id]
+    job = get_job(job_id) or {}
 
     def update(stage: str, progress: int) -> None:
-        if job.get("cancelled"):
+        if (get_job(job_id) or {}).get("cancelled"):
             raise ReviewCancelled()
-        job["status"] = "running"
-        job["stage"] = stage
-        job["progress"] = progress
+        update_job(job_id, {
+            "status": "running",
+            "stage": stage,
+            "progress": progress,
+        })
 
     try:
-        job["status"] = "running"
-        job["stage"] = "Starting"
-        job["progress"] = 5
+        update_job(job_id, {
+            "status": "running",
+            "stage": "Starting",
+            "progress": 5,
+        })
         result = _build_review(
             file_bytes,
             filename,
@@ -309,21 +368,27 @@ def _run_review_job(
             template_profile,
             update,
         )
-        if job.get("cancelled"):
+        if (get_job(job_id) or {}).get("cancelled"):
             return
-        job["status"] = "completed"
-        job["stage"] = "Complete"
-        job["progress"] = 100
-        job["result"] = result
+        update_job(job_id, {
+            "status": "completed",
+            "stage": "Complete",
+            "progress": 100,
+            "result": result,
+        })
     except ReviewCancelled:
-        job["status"] = "cancelled"
-        job["stage"] = "Cancelled"
-        job["progress"] = 0
+        update_job(job_id, {
+            "status": "cancelled",
+            "stage": "Cancelled",
+            "progress": 0,
+        })
     except Exception as error:
-        job["status"] = "failed"
-        job["stage"] = "Failed"
-        job["progress"] = 0
-        job["error"] = str(error)
+        update_job(job_id, {
+            "status": "failed",
+            "stage": "Failed",
+            "progress": 0,
+            "error": str(error),
+        })
 
 
 def _fast_fact_verification(parsed) -> list:

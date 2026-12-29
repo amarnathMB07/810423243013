@@ -1,8 +1,11 @@
 import io
 import re
 import zipfile
+import os
+import base64
 
 import fitz
+import requests
 from docx import Document
 
 from project_reviewer.models import ParsedDocument
@@ -66,6 +69,8 @@ def _parse_pdf(file_bytes: bytes, filename: str) -> ParsedDocument:
     try:
         for page in document:
             page_text = page.get_text("text").strip()
+            if not page_text:
+                page_text = _ocr_page(page)
             pages.append(page_text)
             if page_text:
                 text_parts.append(page_text)
@@ -106,6 +111,11 @@ def _parse_docx(file_bytes: bytes, filename: str) -> ParsedDocument:
         [[cell.text.strip() for cell in row.cells] for row in table.rows]
         for table in document.tables
     ]
+    table_text = [
+        " ".join(cell.strip() for row in table for cell in row if cell.strip())
+        for table in tables
+    ]
+    text_parts.extend(table_text)
 
     text = "\n".join(text_parts)
     page_count = max(1, _estimate_page_count(text_parts))
@@ -141,6 +151,24 @@ def _split_pages(text: str, page_count: int) -> list[str]:
         for index in range(0, len(text), page_size)
     ]
     return pages or [text]
+
+
+def _ocr_page(page) -> str:
+    api_url = os.getenv("OCR_API_URL")
+    if not api_url:
+        return ""
+    api_key = os.getenv("OCR_API_KEY")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2))
+    image = base64.b64encode(pixmap.tobytes("png")).decode("ascii")
+    response = requests.post(
+        api_url,
+        json={"image": image, "language": "eng"},
+        headers=headers,
+        timeout=30,
+    )
+    response.raise_for_status()
+    return str(response.json().get("text", "")).strip()
 
 
 def locate_text(
