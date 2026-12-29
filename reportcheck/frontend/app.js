@@ -52,6 +52,240 @@ let activeSeverities = new Set(["critical", "high", "medium", "low"]);
 let activeReviewJobId = null;
 let reviewPollTimer = null;
 
+function downloadStructured(format) {
+  if (!latestResult) return;
+  fetch(`/api/export/${format}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(latestResult),
+  }).then(async (response) => {
+    if (!response.ok) return;
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `report-review.${format}`;
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+async function chatWithReport() {
+  const question = chatQuestion.value.trim();
+  if (!question || !latestResult) return;
+  chatSend.disabled = true;
+  chatHistory.innerHTML +=
+    `<div class="chat-message user"><b>You:</b> ${escapeHtml(question)}</div>`;
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question,
+        report_text: latestResult.parsed.text,
+        pages: latestResult.parsed.pages,
+      }),
+    });
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.detail || "Chat failed.");
+    chatHistory.innerHTML +=
+      `<div class="chat-message assistant"><b>ReportCheck:</b> ${escapeHtml(answer.answer)} ` +
+      `${answer.source_page ? `<span>Source: page ${answer.source_page}</span>` : ""}</div>`;
+  } catch (error) {
+    chatHistory.innerHTML +=
+      `<div class="chat-message assistant"><b>Error:</b> ${escapeHtml(error.message)}</div>`;
+  } finally {
+    chatQuestion.value = "";
+    chatSend.disabled = false;
+    chatHistory.scrollTop = chatHistory.scrollHeight;
+  }
+}
+
+async function loadHistory() {
+  try {
+    const response = await fetch("/api/history");
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "History failed.");
+    historyList.replaceChildren();
+    data.items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "history-row";
+      row.innerHTML =
+        `<strong>${escapeHtml(item.filename)}</strong>` +
+        `<span>${escapeHtml(item.created_at)}</span>` +
+        `<button type="button">Open review</button>`;
+      row.querySelector("button").addEventListener("click", async () => {
+        const detail = await fetch(`/api/history/${item.history_id}`);
+        const result = await detail.json();
+        if (!detail.ok) return;
+        latestResult = result;
+        renderResult(result);
+      });
+      historyList.append(row);
+    });
+  } catch (error) {
+    historyList.textContent = error.message;
+  }
+}
+
+async function compareRevisionFiles() {
+  if (!oldReviewFile.files[0] || !newReviewFile.files[0]) return;
+  comparisonResult.textContent = "Reviewing both reports...";
+  const reviewFile = async (file) => {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch("/api/review?mode=fast", {
+      method: "POST",
+      body: form,
+    });
+    if (!response.ok) throw new Error("A report could not be reviewed.");
+    return response.json();
+  };
+  try {
+    const [oldResult, newResult] = await Promise.all([
+      reviewFile(oldReviewFile.files[0]),
+      reviewFile(newReviewFile.files[0]),
+    ]);
+    const response = await fetch("/api/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ old: oldResult, new: newResult }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Comparison failed.");
+    comparisonResult.innerHTML =
+      `<b>Quality change:</b> ${result.quality_change}<br>` +
+      `<b>Resolved:</b> ${result.resolved_count}<br>` +
+      `<b>Introduced:</b> ${result.introduced_count}<br>` +
+      `<b>Unchanged:</b> ${result.unchanged_count}`;
+  } catch (error) {
+    comparisonResult.textContent = error.message;
+  }
+}
+
+async function calculateEvaluationMetrics() {
+  const predicted = predictedLabels.value.split(",").map((value) => value.trim()).filter(Boolean);
+  const expected = expectedLabels.value.split(",").map((value) => value.trim()).filter(Boolean);
+  try {
+    const response = await fetch("/api/evaluation/metrics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ predicted, expected }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Metrics failed.");
+    evaluationResult.innerHTML =
+      `<b>Macro-F1:</b> ${result.macro_f1.toFixed(3)}<br>` +
+      Object.entries(result)
+        .filter(([key]) => key !== "macro_f1")
+        .map(([key, value]) => `${key}: ${value.toFixed(3)}`)
+        .join("<br>");
+  } catch (error) {
+    evaluationResult.textContent = error.message;
+  }
+}
+
+function saveUserStudyResponse() {
+  const response = {
+    usefulness: Number(document.querySelector("#study-usefulness").value),
+    time_saved_minutes: Number(document.querySelector("#study-time").value),
+    false_positive_count: Number(document.querySelector("#study-false-positive").value),
+    saved_at: new Date().toISOString(),
+  };
+  const responses = JSON.parse(localStorage.getItem("reportcheck:user-study") || "[]");
+  responses.push(response);
+  localStorage.setItem("reportcheck:user-study", JSON.stringify(responses));
+  studyResult.textContent = `Saved locally. Responses collected: ${responses.length}`;
+}
+
+async function registerCustomTemplate() {
+  const name = document.querySelector("#template-name").value.trim();
+  const sections = document.querySelector("#template-sections").value
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const minPages = Number(document.querySelector("#template-min-pages").value);
+  const maxPages = Number(document.querySelector("#template-max-pages").value);
+  try {
+    const response = await fetch("/api/template/custom", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        required_sections: sections,
+        min_pages: minPages,
+        max_pages: maxPages,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Template failed.");
+    templateResult.textContent = `Registered: ${result.template_profile}`;
+  } catch (error) {
+    templateResult.textContent = error.message;
+  }
+}
+
+async function generateSlideOutline() {
+  if (!latestResult) return;
+  const response = await fetch("/api/slides", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ report_text: latestResult.parsed.text }),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    slideResult.textContent = result.detail || "Slide generation failed.";
+    return;
+  }
+  slideResult.innerHTML = result.slides
+    .map((slide) => `${slide.slide}. ${slide.title}`)
+    .join("<br>");
+}
+
+async function loadFacultyFeedback() {
+  const response = await fetch("/api/feedback");
+  const data = await response.json();
+  if (!response.ok) {
+    facultyFeedbackList.textContent = data.detail || "Feedback failed.";
+    return;
+  }
+  facultyFeedbackList.innerHTML = data.items
+    .map(
+      (item) =>
+        `<div><b>${escapeHtml(item.feedback)}</b> · ${escapeHtml(item.issue_id)} · ${escapeHtml(item.comment)}</div>`,
+    )
+    .join("");
+}
+
+async function saveAnnotation() {
+  const historyId = document.querySelector("#annotation-history-id").value.trim();
+  const issueId = Number(document.querySelector("#annotation-issue-id").value);
+  const comment = document.querySelector("#annotation-comment").value.trim();
+  if (!historyId || !comment) return;
+  const response = await fetch("/api/annotations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ history_id: historyId, issue_id: issueId, comment }),
+  });
+  const result = await response.json();
+  annotationResult.textContent =
+    response.ok ? "Annotation saved." : result.detail || "Annotation failed.";
+}
+
+async function createShareLink() {
+  const historyId = document.querySelector("#share-history-id").value.trim();
+  if (!historyId) return;
+  const response = await fetch("/api/share", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ history_id: historyId }),
+  });
+  const result = await response.json();
+  shareResult.textContent = response.ok
+    ? `${window.location.origin}${result.url}`
+    : result.detail || "Share failed.";
+}
+
 fileInput.addEventListener("change", () => {
   setSelectedFile(fileInput.files[0]);
 });
