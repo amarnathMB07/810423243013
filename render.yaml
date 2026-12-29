@@ -15,5 +15,7 @@ services:
         value: "https://api.languagetool.org/v2/check"
       - key: NLI_ENABLED
         value: "false"
+      - key: OCR_API_URL
+        value: "https://api.ocr.space/parse/image"
       - key: PYTHON_VERSION
         value: "3.13.0"

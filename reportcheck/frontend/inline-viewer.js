@@ -162,8 +162,11 @@ async function renderPdfPage(page, shell, pdfjsLib) {
   const textLayer = shell.querySelector(".inline-text-layer");
   textLayer.style.width = `${viewport.width}px`;
   textLayer.style.height = `${viewport.height}px`;
+  const textContent = await page.getTextContent();
+  shell.__pdfTextItems = textContent.items;
+  shell.__pdfViewport = viewport;
   const layer = new pdfjsLib.TextLayer({
-    textContentSource: await page.getTextContent(),
+    textContentSource: textContent,
     container: textLayer,
     viewport,
   });
