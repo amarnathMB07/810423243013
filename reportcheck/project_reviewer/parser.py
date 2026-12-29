@@ -158,17 +158,39 @@ def _ocr_page(page) -> str:
     if not api_url:
         return ""
     api_key = os.getenv("OCR_API_KEY")
-    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2))
     image = base64.b64encode(pixmap.tobytes("png")).decode("ascii")
-    response = requests.post(
-        api_url,
-        json={"image": image, "language": "eng"},
-        headers=headers,
-        timeout=30,
-    )
+    if "ocr.space" in api_url.lower():
+        if not api_key:
+            return ""
+        response = requests.post(
+            api_url,
+            data={
+                "apikey": api_key,
+                "language": "eng",
+                "isOverlayRequired": "false",
+                "base64Image": f"data:image/png;base64,{image}",
+            },
+            timeout=30,
+        )
+    else:
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        response = requests.post(
+            api_url,
+            json={"image": image, "language": "eng"},
+            headers=headers,
+            timeout=30,
+        )
     response.raise_for_status()
-    return str(response.json().get("text", "")).strip()
+    payload = response.json()
+    if "ocr.space" in api_url.lower():
+        parsed_results = payload.get("ParsedResults") or []
+        return "\n".join(
+            str(result.get("ParsedText", "")).strip()
+            for result in parsed_results
+            if result.get("ParsedText")
+        )
+    return str(payload.get("text", "")).strip()
 
 
 def locate_text(
