@@ -328,7 +328,7 @@ function markPdfPage(shell, pageNumber) {
     );
     if (!match) return;
 
-    spanRanges.spans.forEach((spanRange) => {
+    spanRanges.spans.forEach((spanRange, itemIndex) => {
       if (
         spanRange.end > match.start &&
         spanRange.start < match.end
@@ -339,21 +339,47 @@ function markPdfPage(shell, pageNumber) {
           currentIds.push(String(issue.id));
           spanRange.span.dataset.issueIds = currentIds.filter(Boolean).join(" ");
         }
-        createHighlightBox(shell, spanRange.span, issue.id);
+        createHighlightBox(
+          shell,
+          spanRange.span,
+          issue.id,
+          itemIndex,
+        );
       }
 
-      function createHighlightBox(shell, span, issueId) {
+      function createHighlightBox(shell, span, issueId, itemIndex) {
         const content = shell.querySelector(".inline-page-content");
         const contentRect = content.getBoundingClientRect();
         const rect = span.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
+        const item = shell.__pdfTextItems?.[itemIndex];
+        const viewport = shell.__pdfViewport;
+        let left = rect.left - contentRect.left;
+        let top = rect.top - contentRect.top;
+        let width = rect.width;
+        let height = rect.height;
+        if (item && viewport) {
+          const transform = item.transform;
+          const point1 = viewport.convertToViewportPoint(
+            transform[4],
+            transform[5],
+          );
+          const point2 = viewport.convertToViewportPoint(
+            transform[4] + item.width,
+            transform[5] + (item.height || 10),
+          );
+          left = Math.min(point1[0], point2[0]);
+          top = Math.min(point1[1], point2[1]);
+          width = Math.abs(point2[0] - point1[0]);
+          height = Math.abs(point2[1] - point1[1]);
+        }
+        if (!width || !height) return;
         const box = document.createElement("div");
         box.className = "issue-highlight-box";
         box.dataset.issueId = issueId;
-        box.style.left = `${rect.left - contentRect.left}px`;
-        box.style.top = `${rect.top - contentRect.top}px`;
-        box.style.width = `${rect.width}px`;
-        box.style.height = `${rect.height}px`;
+        box.style.left = `${left}px`;
+        box.style.top = `${top}px`;
+        box.style.width = `${width}px`;
+        box.style.height = `${height}px`;
         if (activeIssueId === issueId) {
           box.classList.add("active-highlight");
         }

@@ -64,6 +64,7 @@ def _parse_pdf(file_bytes: bytes, filename: str) -> ParsedDocument:
     tables: list[list[list[str]]] = []
     captions: list[str] = []
     pages: list[str] = []
+    figure_count = 0
     page_count = document.page_count
 
     try:
@@ -75,6 +76,7 @@ def _parse_pdf(file_bytes: bytes, filename: str) -> ParsedDocument:
             if page_text:
                 text_parts.append(page_text)
             captions.extend(_extract_captions(page_text))
+            figure_count += len(page.get_images(full=True))
 
             for table in page.find_tables():
                 extracted = table.extract()
@@ -93,6 +95,7 @@ def _parse_pdf(file_bytes: bytes, filename: str) -> ParsedDocument:
         captions=captions,
         pages=pages,
         page_count=page_count,
+        figure_count=figure_count,
     )
 
 
@@ -129,6 +132,10 @@ def _parse_docx(file_bytes: bytes, filename: str) -> ParsedDocument:
         captions=captions,
         pages=pages,
         page_count=page_count,
+        figure_count=sum(
+            1 for paragraph in document.paragraphs
+            if "graphic" in paragraph._p.xml.lower()
+        ),
     )
 
 

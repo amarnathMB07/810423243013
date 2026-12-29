@@ -39,6 +39,22 @@ def generate_viva_questions(parsed: ParsedDocument) -> list[str]:
     return questions[:10]
 
 
+def generate_viva_answers(parsed: ParsedDocument) -> list[dict[str, str]]:
+    questions = generate_viva_questions(parsed)
+    answers = []
+    for question in questions:
+        answers.append(
+            {
+                "question": question,
+                "answer": (
+                    "Use the report's methodology, results, limitations, and "
+                    "conclusion sections to answer this question in your own words."
+                ),
+            }
+        )
+    return answers
+
+
 def _section_text(text: str, start: str, end: str) -> str:
     pattern = rf"(?is)\b{start}\b\s*(?:[:.-]\s*)?(.*?)(?=\n\s*{end}\b)"
     match = re.search(pattern, text)

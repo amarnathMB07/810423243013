@@ -242,6 +242,11 @@ def _compare_claim_and_evidence(claim: str, evidence: str) -> tuple[str, float]:
     return "unverifiable", 0.25
 
 
+def decompose_claim(claim: str) -> list[str]:
+    parts = re.split(r"\b(?:and|but|because|while|whereas)\b", claim, flags=re.I)
+    return [part.strip() for part in parts if len(part.split()) >= 3]
+
+
 def _meaningful_terms(text: str) -> set[str]:
     stop_words = {
         "that",

@@ -11,5 +11,11 @@ htmlcov/
 *.zip
 *.sqlite3
 *.db
+audit.jsonl
+auth.sqlite3
+report_history.sqlite3
+feedback.sqlite3
+annotations.sqlite3
+shares.sqlite3
 versions/
 bin/

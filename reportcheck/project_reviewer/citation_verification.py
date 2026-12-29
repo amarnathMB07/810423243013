@@ -200,6 +200,22 @@ def _reference_lines(text: str) -> list[str]:
     ]
 
 
+def citation_reference_mapping(parsed: ParsedDocument) -> dict[str, object]:
+    citation_ids = set(re.findall(r"\[(\d+)\]", parsed.text))
+    references_match = re.search(r"(?is)\breferences?\b(.*)", parsed.text)
+    reference_ids = set(
+        re.findall(r"\[(\d+)\]", references_match.group(1))
+        if references_match
+        else []
+    )
+    return {
+        "cited_ids": sorted(citation_ids, key=int),
+        "reference_ids": sorted(reference_ids, key=int),
+        "missing_references": sorted(citation_ids - reference_ids, key=int),
+        "unused_references": sorted(reference_ids - citation_ids, key=int),
+    }
+
+
 def _metadata_mismatches(reference: str, metadata: dict[str, Any]) -> list[str]:
     normalized = _normalize(reference)
     mismatches = []

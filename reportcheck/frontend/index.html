@@ -133,6 +133,15 @@
               <option value="academic">Academic B.Tech report</option>
             </select>
           </label>
+          <label class="template-option" for="ai-declaration">
+            AI-use declaration
+            <select id="ai-declaration">
+              <option value="unknown">Prefer not to say</option>
+              <option value="human_only">No AI used</option>
+              <option value="ai_assisted">AI assisted editing or coding</option>
+              <option value="ai_generated">Mostly AI generated</option>
+            </select>
+          </label>
           <p id="upload-status" class="upload-status" role="status"></p>
           <div id="review-progress" class="review-progress" hidden>
             <div class="review-progress-heading">
@@ -206,9 +215,85 @@
               <button id="download-button" class="secondary-button" type="button">
                 Download review PDF
               </button>
+              <button id="download-json" class="secondary-button" type="button">JSON</button>
+              <button id="download-csv" class="secondary-button" type="button">CSV</button>
             </div>
           </div>
           <div id="issue-list" class="issue-list"></div>
+          <section class="history-panel" id="history-panel">
+            <div class="section-heading compact">
+              <h3>Recent reviews</h3>
+              <p>Anonymous browser/server history for this deployment.</p>
+            </div>
+            <button id="history-refresh" type="button">Refresh history</button>
+            <div id="history-list" class="history-list"></div>
+          </section>
+          <section class="revision-panel" id="revision-panel">
+            <h3>Compare revisions</h3>
+            <p>Upload the old and revised report to compare resolved and introduced issues.</p>
+            <input id="old-review-file" type="file" accept=".pdf,.docx" />
+            <input id="new-review-file" type="file" accept=".pdf,.docx" />
+            <button id="compare-revisions" type="button">Compare revisions</button>
+            <div id="comparison-result"></div>
+          </section>
+          <section class="evaluation-panel" id="evaluation-panel">
+            <h3>Evaluation and user study</h3>
+            <p>Enter comma-separated predicted and expected labels for precision, recall, F1, and macro-F1.</p>
+            <input id="predicted-labels" type="text" placeholder="supported,contradicted,unverifiable" />
+            <input id="expected-labels" type="text" placeholder="supported,supported,unverifiable" />
+            <button id="calculate-metrics" type="button">Calculate metrics</button>
+            <div id="evaluation-result"></div>
+            <h4>User-study response</h4>
+            <label>Usefulness (1–5) <input id="study-usefulness" type="number" min="1" max="5" /></label>
+            <label>Time saved (minutes) <input id="study-time" type="number" min="0" /></label>
+            <label>False-positive count <input id="study-false-positive" type="number" min="0" /></label>
+            <button id="save-study" type="button">Save response</button>
+            <div id="study-result"></div>
+          </section>
+          <section class="slide-panel" id="slide-panel">
+            <h3>Presentation slide outline</h3>
+            <button id="generate-slides" type="button">Generate outline</button>
+            <div id="slide-result"></div>
+          </section>
+          <section class="faculty-panel" id="faculty-panel">
+            <h3>Faculty feedback dashboard</h3>
+            <button id="faculty-refresh" type="button">Refresh feedback</button>
+            <div id="faculty-feedback-list"></div>
+          </section>
+          <section class="annotation-panel" id="annotation-panel">
+            <h3>Issue annotations</h3>
+            <input id="annotation-history-id" type="text" placeholder="History ID" />
+            <input id="annotation-issue-id" type="number" min="0" placeholder="Issue ID" />
+            <input id="annotation-comment" type="text" placeholder="Comment" />
+            <button id="annotation-save" type="button">Save annotation</button>
+            <div id="annotation-result"></div>
+          </section>
+          <section class="share-panel" id="share-panel">
+            <h3>Share review</h3>
+            <input id="share-history-id" type="text" placeholder="History ID" />
+            <button id="create-share" type="button">Create share link</button>
+            <div id="share-result"></div>
+          </section>
+          <section class="template-panel" id="template-panel">
+            <h3>Custom department template</h3>
+            <input id="template-name" type="text" placeholder="Template name" />
+            <input id="template-sections" type="text" placeholder="abstract,introduction,methodology,results,conclusion" />
+            <input id="template-min-pages" type="number" min="1" value="10" />
+            <input id="template-max-pages" type="number" min="1" value="100" />
+            <button id="template-register" type="button">Register template</button>
+            <div id="template-result"></div>
+          </section>
+          <section class="report-chat" id="report-chat">
+            <div class="section-heading compact">
+              <h3>Chat with this report</h3>
+              <p>Answers are restricted to extracted report evidence.</p>
+            </div>
+            <div id="chat-history" class="chat-history"></div>
+            <div class="chat-input-row">
+              <input id="chat-question" type="text" placeholder="Ask about methodology, results, limitations..." />
+              <button id="chat-send" type="button">Ask</button>
+            </div>
+          </section>
         </div>
 
         <section id="inline-viewer" class="inline-viewer" hidden>

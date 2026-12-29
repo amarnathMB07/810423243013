@@ -11,6 +11,7 @@ class ParsedDocument:
     captions: list[str] = field(default_factory=list)
     pages: list[str] = field(default_factory=list)
     page_count: int = 1
+    figure_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -112,6 +113,7 @@ class ReviewResult:
     ai_use_assessment: AuthorshipAssessment | None = None
     abstract_vs_results: dict[str, Any] = field(default_factory=dict)
     viva_questions: list[str] = field(default_factory=list)
+    viva_answers: list[dict[str, str]] = field(default_factory=list)
     severity_counts: dict[str, int] = field(default_factory=dict)
     quality_breakdown: dict[str, Any] = field(default_factory=dict)
 

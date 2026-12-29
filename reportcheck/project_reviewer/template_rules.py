@@ -35,12 +35,17 @@ TEMPLATE_PROFILES = {
     ),
 }
 
+CUSTOM_TEMPLATES: dict[str, TemplateProfile] = {}
+
 
 def check_template(
     parsed: ParsedDocument,
     profile_name: str = "general",
 ) -> list[ReviewIssue]:
-    profile = TEMPLATE_PROFILES.get(profile_name, TEMPLATE_PROFILES["general"])
+    profile = CUSTOM_TEMPLATES.get(
+        profile_name,
+        TEMPLATE_PROFILES.get(profile_name, TEMPLATE_PROFILES["general"]),
+    )
     issues: list[ReviewIssue] = []
     normalized = parsed.text.lower()
     missing = [
@@ -100,3 +105,17 @@ def check_template(
                 )
             )
     return issues
+
+
+def register_custom_template(
+    name: str,
+    required_sections: list[str],
+    min_pages: int,
+    max_pages: int,
+) -> None:
+    CUSTOM_TEMPLATES[name] = TemplateProfile(
+        name=name,
+        required_sections=tuple(required_sections),
+        min_pages=min_pages,
+        max_pages=max_pages,
+    )

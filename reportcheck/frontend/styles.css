@@ -116,6 +116,198 @@ nav a:hover {
   box-shadow: 0 9px 22px rgba(71, 52, 216, 0.18);
 }
 
+.report-chat {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.chat-history {
+  max-height: 280px;
+  margin-bottom: 12px;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+}
+
+.chat-message {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.chat-message.user {
+  background: #eef4ff;
+}
+
+.chat-message.assistant {
+  background: white;
+  border: 1px solid #e1e7ee;
+}
+
+.chat-message span {
+  display: block;
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.chat-input-row input {
+  min-width: 0;
+  flex: 1;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #cad5e1;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.chat-input-row button {
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #111827;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.history-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.history-panel > button {
+  margin-bottom: 12px;
+  padding: 7px 11px;
+  border: 1px solid #cad5e1;
+  border-radius: 7px;
+  background: white;
+  cursor: pointer;
+}
+
+.history-list {
+  display: grid;
+  gap: 8px;
+}
+
+.history-row {
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e1e7ee;
+  border-radius: 8px;
+  background: white;
+  font-size: 12px;
+}
+
+.history-row span {
+  color: #64748b;
+}
+
+.history-row button {
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: #111827;
+  color: white;
+  cursor: pointer;
+}
+
+.revision-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.evaluation-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.evaluation-panel input,
+.evaluation-panel button,
+.evaluation-panel label {
+  margin: 6px 6px 6px 0;
+}
+
+.template-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.template-panel input,
+.template-panel button {
+  margin: 6px 6px 6px 0;
+  padding: 8px;
+}
+
+.slide-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.faculty-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.annotation-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.annotation-panel input,
+.annotation-panel button {
+  margin: 6px 6px 6px 0;
+  padding: 8px;
+}
+
+.share-panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.revision-panel input,
+.revision-panel button {
+  margin: 6px 6px 6px 0;
+  padding: 8px;
+}
+
 .primary-button:hover,
 .secondary-button:hover {
   transform: translateY(-1px);
